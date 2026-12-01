@@ -4,7 +4,8 @@ import Aviso from '../../shared/Aviso'
 import FotoPeca from '../../shared/FotoPeca'
 import Vazio from '../../shared/Vazio'
 import { listarDesejos, removerDesejo, salvarDesejo, salvarPeca } from '../../shared/storage'
-import { CATEGORIAS, CORES, type Categoria, type Cor, type Desejo } from '../../shared/types'
+import { CATEGORIAS, CORES, ESTILOS, type Categoria, type Cor, type Desejo, type Estilo, type Peca } from '../../shared/types'
+import { parear } from '../outfits/pareamento'
 import { reduzirFoto } from '../wardrobe/reduzirFoto'
 
 const reais = (n: number) => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
@@ -31,6 +32,7 @@ function Formulario({ desejo, aoSalvar, aoCancelar, aoExcluir }: {
   const [nome, setNome] = useState(desejo?.nome ?? '')
   const [categoria, setCategoria] = useState<Categoria>(desejo?.categoria ?? 'camiseta')
   const [cor, setCor] = useState<Cor>(desejo?.cor ?? 'preto')
+  const [estilo, setEstilo] = useState<Estilo>(desejo?.estilo ?? 'casual')
   const [marca, setMarca] = useState(desejo?.marca ?? '')
   const [preco, setPreco] = useState(desejo?.preco?.toString() ?? '')
   const [link, setLink] = useState(desejo?.link ?? '')
@@ -49,6 +51,7 @@ function Formulario({ desejo, aoSalvar, aoCancelar, aoExcluir }: {
       nome: nome.trim(),
       categoria,
       cor,
+      estilo,
       foto,
       marca: marca.trim(),
       preco: valor,
@@ -82,6 +85,12 @@ function Formulario({ desejo, aoSalvar, aoCancelar, aoExcluir }: {
         Categoria
         <select className="mt-1 w-full" value={categoria} onChange={(e) => setCategoria(e.target.value as Categoria)}>
           {CATEGORIAS.map((c) => <option key={c}>{c}</option>)}
+        </select>
+      </label>
+      <label className="block text-sm">
+        Estilo
+        <select className="mt-1 w-full" value={estilo} onChange={(e) => setEstilo(e.target.value as Estilo)}>
+          {ESTILOS.map((item) => <option key={item}>{item}</option>)}
         </select>
       </label>
       <div className="text-sm">
@@ -129,10 +138,70 @@ function Formulario({ desejo, aoSalvar, aoCancelar, aoExcluir }: {
   )
 }
 
-export default function Desejos({ aoEditar }: { aoEditar: (editando: boolean) => void }) {
+function Compatibilidade({ desejo, pecas, aoEscolher }: { desejo: Desejo; pecas: Peca[]; aoEscolher: (estilo: Estilo) => Promise<void> }) {
+  const [salvando, setSalvando] = useState(false)
+  const [erro, setErro] = useState(false)
+  const estilo = desejo.estilo
+
+  async function escolher(valor: Estilo) {
+    setSalvando(true)
+    setErro(false)
+    try {
+      await aoEscolher(valor)
+    } catch {
+      setErro(true)
+    } finally {
+      setSalvando(false)
+    }
+  }
+  if (!pecas.length) return (
+    <p className="text-sm">Seu armário está vazio. <Link to="/armario" className="font-semibold text-acento">Cadastrar primeira peça</Link></p>
+  )
+  const pares = estilo
+    ? Object.values(parear({ ...desejo, id: `desejo-${desejo.id}`, estilo }, pecas)).flat().sort((a, b) => b.pontos - a.pontos)
+    : []
+  return (
+    <div className="space-y-3">
+      {!desejo.estilo && (
+        <label className="block text-sm">Qual é o estilo desse desejo?
+          <select className="mt-1 w-full" disabled={salvando} value="" onChange={(e) => void escolher(e.target.value as Estilo)}>
+            <option value="">Escolha para comparar</option>
+            {ESTILOS.map((item) => <option key={item}>{item}</option>)}
+          </select>
+        </label>
+      )}
+      {erro && <p className="text-sm text-perigo" role="alert">Não consegui salvar o estilo. Escolha de novo para comparar.</p>}
+      {estilo && (pares.length ? (
+        <>
+          <p className="text-sm font-semibold">Combina com {pares.length} {pares.length === 1 ? 'peça do seu armário' : 'peças do seu armário'}.</p>
+          <ul className="space-y-2">
+            {pares.slice(0, 3).map(({ peca, motivo }) => (
+              <li key={peca.id} className="flex items-center gap-3">
+                <FotoPeca foto={peca.foto} className="size-12 shrink-0 rounded-lg object-cover" />
+                <div className="min-w-0 text-sm">
+                  <p className="font-semibold capitalize">{[peca.categoria, peca.cor, peca.marca].filter(Boolean).join(' · ')}</p>
+                  <p className="text-stone-600">{motivo}</p>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : <p className="text-sm">Ainda não encontramos um par entre as peças disponíveis. A comparação considera a categoria, o estilo e a cor.</p>)}
+    </div>
+  )
+}
+
+type Props = {
+  aoEditar: (editando: boolean) => void
+  pecas: Peca[] | null
+  aoComprar: (p: Peca) => void
+}
+
+export default function Desejos({ aoEditar, pecas, aoComprar }: Props) {
   const [desejos, setDesejos] = useState<Desejo[]>([])
   const [carregou, setCarregou] = useState(false)
   const [editando, setEditando] = useState<Desejo | 'novo' | null>(null)
+  const [comparando, setComparando] = useState<string | null>(null)
   const [avisos, setAvisos] = useState(0)
 
   async function carregar() {
@@ -149,17 +218,19 @@ export default function Desejos({ aoEditar }: { aoEditar: (editando: boolean) =>
 
   // "Comprei": o desejo vira peça do armário (com o preço pago) e sai da lista.
   async function comprei(d: Desejo) {
-    await salvarPeca({
+    const comprada: Peca = {
       id: crypto.randomUUID(),
       foto: d.foto,
       categoria: d.categoria,
       cor: d.cor,
-      estilo: 'casual',
+      estilo: d.estilo ?? 'casual',
       marca: d.marca,
       tamanho: '',
       preco: d.preco,
       cadastradaEm: new Date().toISOString(),
-    })
+    }
+    await salvarPeca(comprada)
+    aoComprar(comprada)
     await removerDesejo(d.id)
     await carregar()
     setAvisos((n) => n + 1)
@@ -215,13 +286,13 @@ export default function Desejos({ aoEditar }: { aoEditar: (editando: boolean) =>
           </p>
           <ul className="space-y-3">
             {ordenados.map((d) => (
-              <li key={d.id} className="flex gap-3 rounded-2xl bg-card p-3 sombra">
+              <li key={d.id} className="grid grid-cols-[auto_minmax(0,1fr)] gap-3 rounded-2xl bg-card p-3 sombra">
                 <button onClick={() => setEditando(d)} aria-label={`Editar ${d.nome}`} className="shrink-0">
                   <FotoPeca foto={d.foto} className="size-24 rounded-xl bg-stone-100 object-cover" />
                 </button>
                 <div className="flex min-w-0 flex-1 flex-col">
                   <p className="font-semibold">{d.urgente && <span className="text-acento">★ </span>}{d.nome}</p>
-                  <p className="truncate text-xs text-stone-500 capitalize">{[d.categoria, d.cor, d.marca].filter(Boolean).join(' · ')}</p>
+                  <p className="truncate text-xs text-stone-500 capitalize">{[d.categoria, d.cor, d.estilo, d.marca].filter(Boolean).join(' · ')}</p>
                   {d.preco !== undefined && <p className="mt-1 text-sm font-semibold">{reais(d.preco)}</p>}
                   <div className="mt-auto flex flex-wrap items-center gap-2 pt-2">
                     <button onClick={() => comprei(d)} className="min-h-11 rounded-xl bg-sky-500 px-4 text-sm font-semibold text-white">Comprei</button>
@@ -232,6 +303,22 @@ export default function Desejos({ aoEditar }: { aoEditar: (editando: boolean) =>
                     )}
                   </div>
                 </div>
+                <button
+                  className="col-span-2 min-h-11 rounded-xl bg-fill px-3 text-sm font-semibold text-on-fill"
+                  aria-expanded={comparando === d.id}
+                  onClick={() => setComparando(comparando === d.id ? null : d.id)}
+                >
+                  Combina com meu armário?
+                </button>
+                {comparando === d.id && (
+                  <div className="col-span-2 border-t border-stone-200 pt-3">
+                    {pecas ? <Compatibilidade desejo={d} pecas={pecas} aoEscolher={async (estilo) => {
+                      const atualizado = { ...d, estilo }
+                      await salvarDesejo(atualizado)
+                      setDesejos((lista) => lista.map((item) => item.id === d.id ? atualizado : item))
+                    }} /> : <p className="text-sm">Aguardando as peças do armário.</p>}
+                  </div>
+                )}
               </li>
             ))}
           </ul>

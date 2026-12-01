@@ -70,10 +70,13 @@ export default function Entrada() {
 
   return (
     <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-5 p-6">
-      <h1 className="font-display text-titulo font-semibold">Armário Virtual</h1>
+      <h1 className="font-display text-titulo font-semibold">
+        Resolv<span className="text-acento">1</span>
+        <span className="block text-base font-normal">Armário Virtual</span>
+      </h1>
       {cliente ? (
         <>
-          <p>Entre para acessar as peças da sua conta.</p>
+          <p>Fotografe suas peças e descubra o que vestir com o que você já tem.</p>
           <button type="button" onClick={entrar} disabled={ocupado} className="min-h-12 rounded-xl bg-fill px-4 font-semibold text-on-fill disabled:opacity-50">
             {ocupado ? 'Abrindo o Google…' : 'Entrar com Google'}
           </button>
