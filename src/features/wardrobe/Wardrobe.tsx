@@ -7,6 +7,7 @@ import FormPeca, { type RascunhoPeca } from './FormPeca'
 import { useRascunho } from '../../shared/rascunho'
 import FotoPeca from '../../shared/FotoPeca'
 import Vazio from '../../shared/Vazio'
+import { orientarPrimeiroLook } from '../outfits/gerar'
 import Aviso from '../../shared/Aviso'
 
 const normalizar = (texto: string) => texto.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
@@ -120,6 +121,8 @@ export default function Wardrobe() {
     return termos.every((termo) => descricao.includes(termo))
   })
   const filtrosAtivos = [filtro === 'todas' ? '' : filtro, extra === '★' ? 'Favoritas' : extra].filter(Boolean)
+  const primeiroLook = orientarPrimeiroLook(pecas)
+  const botaoPrincipal = 'inline-flex min-h-12 items-center justify-center rounded-xl bg-fill px-4 font-semibold text-on-fill'
   const botaoSecundario = 'min-h-11 rounded-xl bg-card px-3 text-sm font-semibold ring-1 ring-stone-200'
 
   return (
@@ -132,17 +135,26 @@ export default function Wardrobe() {
           Continuar edição da peça
         </button>
       )}
-      <Link
-        to="/guias"
-        className="mb-4 flex min-h-16 items-center gap-3 rounded-2xl bg-fill p-4 text-on-fill sombra-alta transition active:scale-[0.98]"
-      >
-        <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-on-fill/10 text-xl" aria-hidden>📖</span>
-        <span className="min-w-0 flex-1">
-          <span className="block font-semibold">Guias de estilo</span>
-          <span className="block text-sm text-on-fill-suave">Barba, cores e como combinar</span>
-        </span>
-        <span aria-hidden>›</span>
-      </Link>
+      {carregou && (
+        <section className="mb-4 space-y-3 rounded-2xl bg-card p-4 sombra">
+          <h2 className="font-display text-secao font-semibold">{primeiroLook.pronto ? 'Looks com suas peças' : 'Seu primeiro look'}</h2>
+          <p className="text-sm text-stone-600">{primeiroLook.texto}</p>
+          {primeiroLook.pronto ? (
+            <Link to="/combinacoes" className={botaoPrincipal}>Ver meus looks</Link>
+          ) : (
+            <button
+              className={botaoPrincipal}
+              disabled={carregando}
+              onClick={() => {
+                const nova = novaPeca()
+                abrir({ ...nova, categoria: primeiroLook.categoria ?? nova.categoria, estilo: primeiroLook.estilo ?? nova.estilo })
+              }}
+            >
+              {pecas.length ? 'Cadastrar peça para o look' : 'Cadastrar primeira peça'}
+            </button>
+          )}
+        </section>
+      )}
       {pecas.length > 0 && (
         <div className="mb-4 space-y-2">
           <input
@@ -190,18 +202,6 @@ export default function Wardrobe() {
         </div>
       )}
 
-      {carregou && pecas.length === 0 && (
-        <Vazio
-          emoji="👕"
-          titulo="Seu armário está vazio"
-          texto="Fotografe sua primeira peça. Com 6 peças já dá para receber sugestões de looks."
-          acao={
-            <button onClick={() => abrir(novaPeca())} disabled={carregando} className="min-h-12 w-full rounded-2xl bg-sky-500 font-semibold text-white sombra-alta">
-              Cadastrar primeira peça
-            </button>
-          }
-        />
-      )}
       {pecas.length > 0 && visiveis.length === 0 && (
         <Vazio
           emoji="🔍"
@@ -243,7 +243,7 @@ export default function Wardrobe() {
         ))}
       </ul>
 
-      {pecas.length > 0 && (
+      {primeiroLook.pronto && (
         <button
           onClick={() => abrir(novaPeca())} disabled={carregando}
           className="fixed right-5 bottom-[calc(6rem+env(safe-area-inset-bottom))] z-10 flex items-center gap-2 rounded-full bg-sky-500 px-6 py-3 font-semibold text-white sombra-alta transition active:scale-95"

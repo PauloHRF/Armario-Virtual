@@ -20,16 +20,18 @@ const PAPEL: Record<Categoria, Papel> = {
   acessório: 'acessório',
 }
 
-export const papelDe = (p: Peca): Papel => PAPEL[p.categoria]
+type Base = Pick<Peca, 'id' | 'categoria' | 'cor' | 'estilo' | 'subtipo' | 'estacoes' | 'ocasioes'>
+
+export const papelDe = (p: Pick<Peca, 'categoria'>): Papel => PAPEL[p.categoria]
 
 export type Par = { peca: Peca; pontos: number; motivo: string }
 
-const neutra = (p: Peca) => CORES_NEUTRAS.includes(p.cor)
+const neutra = (p: Pick<Peca, 'cor'>) => CORES_NEUTRAS.includes(p.cor)
 
 // Pontua o quanto `outra` combina com `base`. Sem pontos suficientes, não é sugerida.
 // Regras: mesmo estilo, cor neutra em pelo menos uma das duas (duas cores fortes brigam),
 // e estação/ocasião em comum quando cadastradas.
-export function parear(base: Peca, todas: Peca[]): Record<Papel, Par[]> {
+export function parear(base: Base, todas: Peca[]): Record<Papel, Par[]> {
   const resultado: Record<Papel, Par[]> = { cima: [], baixo: [], calçado: [], agasalho: [], acessório: [] }
   for (const outra of todas) {
     if (outra.id === base.id || outra.cuidado || papelDe(outra) === papelDe(base)) continue

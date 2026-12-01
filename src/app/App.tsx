@@ -64,8 +64,8 @@ export default function App({ conta }: { conta?: Conta }) {
   return (
     <div className="mx-auto flex min-h-dvh max-w-md flex-col">
       <header className="sticky top-0 z-10 flex items-center justify-between border-b border-stone-200/70 bg-stone-50/90 pr-1 pb-1 pl-4 pt-[calc(0.25rem+env(safe-area-inset-top))] backdrop-blur">
-        <p className="font-display text-secao font-semibold tracking-wide uppercase">
-          Armário <span className="text-acento">Virtual</span>
+        <p className="font-display text-secao font-semibold tracking-tight">
+          Resolv<span className="text-acento">1</span> <span className="ml-1 text-sm font-normal tracking-normal text-stone-600">Armário Virtual</span>
         </p>
         <button
           onClick={() => setTema(tema === 'escuro' ? 'claro' : 'escuro')}

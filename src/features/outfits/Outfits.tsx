@@ -12,7 +12,7 @@ import {
   salvarCombinacao,
 } from '../../shared/storage'
 import { ESTACOES, OCASIOES, type Combinacao, type Estacao, type Ocasiao, type Peca } from '../../shared/types'
-import { embaralhar, gerarLooks, idDoLook, type Look } from './gerar'
+import { embaralhar, gerarLooks, idDoLook, orientarPrimeiroLook, type Look } from './gerar'
 
 const POR_VEZ = 3
 
@@ -115,12 +115,14 @@ export default function Outfits() {
           texto={
             estacao.length || ocasiao.length
               ? 'Nenhuma combinação serve para essa estação ou ocasião. Tire um filtro ou cadastre mais peças.'
-              : pecas.length < 6
-                ? 'Cadastre pelo menos 6 peças (algo de cima, algo de baixo e calçados) e as sugestões aparecem aqui.'
-                : 'Falta uma peça de cima, uma de baixo e um calçado do mesmo estilo, com no máximo uma cor forte.'
+              : orientarPrimeiroLook(pecas).texto
           }
           acao={
-            !(estacao.length || ocasiao.length) && (
+            estacao.length || ocasiao.length ? (
+              <button onClick={() => { setEstacao([]); setOcasiao([]); setInicio(0) }} className="min-h-12 w-full rounded-2xl bg-fill font-semibold text-on-fill">
+                Limpar filtros
+              </button>
+            ) : (
               <button onClick={() => navegar('/armario')} className="min-h-12 w-full rounded-2xl bg-sky-500 font-semibold text-white sombra-alta">
                 Ir para o armário
               </button>

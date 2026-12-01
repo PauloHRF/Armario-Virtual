@@ -134,6 +134,7 @@ export type Desejo = {
   nome: string
   categoria: Categoria
   cor: Cor
+  estilo?: Estilo
   foto: Blob
   marca: string
   preco?: number

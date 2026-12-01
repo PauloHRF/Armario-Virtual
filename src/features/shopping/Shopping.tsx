@@ -9,15 +9,20 @@ import { sugerirCompras } from './lacunas'
 export default function Shopping() {
   const [pecas, setPecas] = useState<Peca[]>([])
   const [carregou, setCarregou] = useState(false)
+  const [erro, setErro] = useState(false)
   const [aba, setAba] = useState<'falta' | 'desejos'>('falta')
   const [editando, setEditando] = useState(false) // o formulário de desejo ocupa a tela toda
 
-  useEffect(() => {
-    listarPecas().then((p) => {
-      setPecas(p)
+  async function carregar() {
+    setErro(false)
+    try {
+      setPecas(await listarPecas())
       setCarregou(true)
-    })
-  }, [])
+    } catch {
+      setErro(true)
+    }
+  }
+  useEffect(() => { void carregar() }, [])
 
   const sugestoes = sugerirCompras(pecas)
 
@@ -39,8 +44,11 @@ export default function Shopping() {
         </div>
       )}
 
+      {erro && !editando && <div className="mb-3 text-sm" role="alert">
+        Não consegui carregar o armário. <button className="min-h-11 font-semibold text-acento" onClick={carregar}>Tentar novamente</button>
+      </div>}
       {aba === 'desejos' ? (
-        <Desejos aoEditar={setEditando} />
+        <Desejos aoEditar={setEditando} pecas={carregou ? pecas : null} aoComprar={(p) => setPecas((lista) => [...lista, p])} />
       ) : (
         <>
           {carregou && pecas.length === 0 && (

@@ -1,4 +1,4 @@
-import { CORES_NEUTRAS, type Categoria, type Estacao, type Ocasiao, type Peca } from '../../shared/types'
+import { CORES_NEUTRAS, ESTILOS, type Categoria, type Estacao, type Ocasiao, type Peca } from '../../shared/types'
 
 export type Look = {
   cima: Peca
@@ -7,8 +7,13 @@ export type Look = {
   explicacao: string
 }
 
-const CIMA: Categoria[] = ['camiseta', 'camisa']
-const BAIXO: Categoria[] = ['calça', 'bermuda']
+const GRUPOS: { categorias: Categoria[]; nome: string }[] = [
+  { categorias: ['camiseta', 'camisa'], nome: 'uma camiseta ou camisa' },
+  { categorias: ['calça', 'bermuda'], nome: 'uma calça ou bermuda' },
+  { categorias: ['calçado'], nome: 'um calçado' },
+]
+
+const grupoDe = (p: Peca) => GRUPOS.findIndex((g) => g.categorias.includes(p.categoria))
 
 const neutra = (p: Peca) => CORES_NEUTRAS.includes(p.cor)
 
@@ -35,9 +40,9 @@ export const serve = <T extends string>(lista: T[] | undefined, v: T | undefined
 // mesmo estilo, no máximo uma cor forte e, se pedido, para a estação/ocasião escolhida.
 export function gerarLooks(todas: Peca[], filtro: Filtro = {}): Look[] {
   const pecas = todas.filter((p) => !p.cuidado && serve(p.estacoes, filtro.estacao) && serve(p.ocasioes, filtro.ocasiao))
-  const cimas = pecas.filter((p) => CIMA.includes(p.categoria))
-  const baixos = pecas.filter((p) => BAIXO.includes(p.categoria))
-  const calcados = pecas.filter((p) => p.categoria === 'calçado')
+  const cimas = pecas.filter((p) => grupoDe(p) === 0)
+  const baixos = pecas.filter((p) => grupoDe(p) === 1)
+  const calcados = pecas.filter((p) => grupoDe(p) === 2)
   const looks: Look[] = []
   for (const cima of cimas)
     for (const baixo of baixos)
@@ -48,6 +53,37 @@ export function gerarLooks(todas: Peca[], filtro: Filtro = {}): Look[] {
         looks.push({ cima, baixo, calcado, explicacao: explicar(partes) })
       }
   return looks
+}
+
+// Escolher uma peça neutra por grupo, quando possível, maximiza os grupos
+// que cabem no mesmo look com apenas uma peça de cor forte.
+export function orientarPrimeiroLook(pecas: Peca[]) {
+  const disponiveis = pecas.filter((p) => !p.cuidado)
+  const opcoes = ESTILOS.map((estilo) => {
+    const doEstilo = disponiveis.filter((p) => p.estilo === estilo)
+    let temForte = false
+    const faltam = GRUPOS.filter((_, i) => {
+      const candidatas = doEstilo.filter((p) => grupoDe(p) === i)
+      if (candidatas.some(neutra)) return false
+      if (candidatas.length === 0 || temForte) return true
+      temForte = true
+      return false
+    })
+    return { estilo, faltam, temForte }
+  })
+  const { estilo, faltam, temForte } = opcoes.sort((a, b) => a.faltam.length - b.faltam.length)[0]
+  if (faltam.length === 0) return { pronto: true, texto: 'Você já tem peças para um look completo.' }
+  if (faltam.length === GRUPOS.length) {
+    return { pronto: false, texto: 'Junte uma camiseta ou camisa, uma calça ou bermuda e um calçado do mesmo estilo. Use no máximo uma peça de cor forte e escolha peças fora de cuidado.' }
+  }
+  const falta = faltam[0]
+  const cor = temForte ? ' de cor neutra' : ''
+  return {
+    pronto: false,
+    texto: `Para completar um look de estilo ${estilo}, comece com ${falta.nome}${cor}.`,
+    categoria: falta.categorias[0],
+    estilo,
+  }
 }
 
 export function idDoLook(l: Look): string {
